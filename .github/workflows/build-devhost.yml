@@ -1,0 +1,49 @@
+name: Build dev-host APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'dev-host/**'
+      - 'sdk/**'
+      - 'plugins/**'
+      - 'gradle/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install platform 37 and build-tools
+        run: |
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+          yes | sdkmanager --licenses > /dev/null || true
+          ls "$ANDROID_SDK_ROOT/platforms"
+
+      - name: Build debug host
+        run: ./gradlew :dev-host:assembleDebug --no-daemon --stacktrace
+
+      - name: Show output
+        run: find dev-host/build/outputs -name '*.apk' -exec ls -lh {} \;
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: koreplay-devhost-debug
+          path: dev-host/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
